@@ -1,13 +1,24 @@
-# Roadmap_pi.md — Jarvis come agente personale multi-agente
+# Roadmap_pi.md — Senku come agente personale multi-agente
 
 **Data:** 2026-06-24  
-**Obiettivo:** costruire il miglior Jarvis possibile: assistente vocale operativo, multi-agente, con knowledge base personale, capacità di ricerca web, coding, controllo app locali, automazioni e sicurezza forte.
+**Obiettivo:** costruire il miglior Senku possibile: assistente vocale operativo, multi-agente, con knowledge base personale, capacità di ricerca web, coding, controllo app locali, automazioni e sicurezza forte.
+
+> Nota legacy: il progetto nasce come “Jarvis”, quindi alcuni script/file possono ancora contenere quel nome. La rinomina completa è cosmetica e può essere fatta più avanti.
+
+## Aggiornamenti decisioni recenti
+
+- Nome progetto/repository: **Senku**.
+- Voice strategy: **ElevenLabs Agent come voice layer principale se supporta bene webhook/tool calling**, mantenendo STT locale come fallback e banco di prova.
+- STT: prima di fine-tuning, fare benchmark su modelli più efficienti e aggiungere normalizzazione/fuzzy matching. Il fine-tuning sulla voce è opzionale e solo dopo dati reali.
+- Router: passare da classificatore + risposta separati a **Intent Agent leggero a singola chiamata** con output JSON/tool-call.
+- Tooling: introdurre **tool registry sicuro**. L’LLM sceglie solo tool registrati; non genera shell libera.
+- Pi/pi-agent: usarlo come harness per agenti specializzati, soprattutto coding/research, non come layer audio.
 
 ---
 
 ## 0. Visione sintetica
 
-Jarvis non deve essere “un chatbot vocale”. Deve diventare un **sistema operativo personale AI**:
+Senku non deve essere “un chatbot vocale”. Deve diventare un **sistema operativo personale AI**:
 
 ```text
 ElevenLabs Agent / voice layer
@@ -184,6 +195,81 @@ Opzioni:
 
 **Motivazione:** passare tutta la vault nel prompt non scala. Serve recuperare solo i frammenti rilevanti e citare le fonti.
 
+### 4.5 STT migliore + normalizzazione
+
+**Scelta consigliata:** mantenere due ingressi possibili:
+
+```text
+A) Microfono → ElevenLabs Agent → testo → Senku Core
+B) Microfono → STT locale → normalizzazione → Senku Core
+```
+
+Il ramo locale serve come fallback, controllo e benchmark. Prima di fine-tuning sulla voce, implementare:
+
+- benchmark con frasi reali di Alessandro;
+- confronto tra Whisper attuale, faster-whisper/CTranslate2, Parakeet/NeMo, eventuale cloud STT come ElevenLabs Scribe;
+- normalizzazione post-STT:
+  - alias app: `crommo/crome` → `chrome`, `iutub/you tube` → `youtube`;
+  - numeri: `duemilaventisei` / `twenty twenty six` → `2026`;
+  - comandi frequenti: `a pre crommo` → `apri chrome`;
+  - fuzzy matching su app/tool registrati.
+
+**Motivazione:** per Senku conta il successo del comando finale più della trascrizione perfetta. Il fine-tuning è costoso da mantenere e va valutato solo dopo un benchmark: potrebbe non servire se normalizzazione + modello migliore bastano.
+
+### 4.6 Intent Agent leggero a singola chiamata
+
+**Scelta consigliata:** sostituire il doppio passaggio `classifica → rispondi/esegui` con una sola chiamata a un modello leggero che produce JSON strutturato.
+
+Esempio:
+
+```json
+{
+  "type": "tool_call",
+  "tool": "youtube_search",
+  "args": { "query": "NBA Finals 2026" },
+  "risk": "low",
+  "requires_confirmation": false,
+  "speak": "Ho aperto YouTube e cercato NBA Finals 2026."
+}
+```
+
+Modelli candidati:
+
+- Claude Haiku/Sonnet per intenti robusti;
+- Cerebras o altro low-latency per costo/latenza;
+- fallback deterministico per comandi ovvi (`youtube` + `cerca`, `apri` + app nota).
+
+**Motivazione:** una sola chiamata riduce latenza, token, rate limit e punti di errore. Opus resta riservato a ragionamento alto, non al routing quotidiano.
+
+### 4.7 Tool registry sicuro
+
+**Scelta consigliata:** ogni azione deve essere un tool registrato con schema, rischio e policy di conferma.
+
+Esempio:
+
+```json
+{
+  "youtube_search": {
+    "args_schema": { "query": "string" },
+    "risk": "low",
+    "requires_confirmation": false
+  },
+  "send_email": {
+    "args_schema": { "to": "string", "subject": "string", "body": "string" },
+    "risk": "high",
+    "requires_confirmation": true
+  }
+}
+```
+
+**Motivazione:** l’LLM non deve mai generare comandi shell arbitrari. Deve scegliere solo tool validati. Il codice nostro esegue l’azione reale e applica permessi/conferme.
+
+### 4.8 Pi/pi-agent come harness specializzato
+
+**Scelta consigliata:** usare Pi dove porta valore: agenti di coding, research, sessioni persistenti, RPC/SDK e tool orchestration. Non usarlo come STT o voice layer.
+
+**Motivazione:** Pi può evitare spawn continui e dare una struttura migliore ad agenti specializzati, ma non rende magicamente più veloce un modello pesante. Va usato come harness operativo, non come sostituto di ElevenLabs/STT.
+
 ---
 
 ## 5. Roadmap per fasi
@@ -195,10 +281,14 @@ Opzioni:
 ### Task
 
 - [ ] Ridurre il router a **una sola chiamata modello per turno** quando possibile.
-- [ ] Aggiungere retry/backoff su errori Cerebras `429`.
-- [ ] In caso di errore, Jarvis deve parlare: “Ho avuto un problema di connessione/modello”, non stampare stack trace.
-- [ ] Aggiungere fuzzy matching per app locali.
+- [ ] Introdurre **Intent Agent leggero** con output JSON/tool-call.
+- [ ] Aggiungere fast-path deterministici per comandi ovvi: YouTube search, open app, Spotify search.
+- [ ] Aggiungere retry/backoff su errori Cerebras/API `429`.
+- [ ] In caso di errore, Senku deve parlare: “Ho avuto un problema di connessione/modello”, non stampare stack trace.
+- [ ] Aggiungere fuzzy matching per app locali e tool.
 - [ ] Migliorare normalizzazione STT: `a pre crommo` → `apri chrome`.
+- [ ] Creare mini benchmark STT con 50–100 frasi reali di Alessandro.
+- [ ] Confrontare Whisper attuale con almeno una alternativa più efficiente: faster-whisper, Parakeet/NeMo o ElevenLabs Scribe.
 - [ ] Validare live: chat, lettura mail, apertura Chrome/Spotify/YouTube.
 
 ### Motivazione
@@ -231,6 +321,10 @@ Prima di migrare verso un sistema più ambizioso, il loop base deve essere stabi
 - [ ] Mantenere PowerShell solo come adapter per azioni Windows.
 - [ ] Introdurre logging strutturato.
 - [ ] Introdurre config tool registry.
+- [ ] Esporre endpoint unico `POST /turn` che riceve testo da qualunque input layer:
+  - ElevenLabs Agent;
+  - STT locale;
+  - CLI/test manuali.
 
 ### Motivazione
 Un backend API rende Jarvis collegabile a ElevenLabs Agent, script locali, UI futura, CLI, dashboard e altri agenti. È il passaggio da “script” a “sistema”.
@@ -312,10 +406,10 @@ La knowledge base è uno dei vantaggi principali rispetto a un semplice agente v
 
 ### Agenti consigliati
 
-#### 5.1 Supervisor Agent
-Decide quale agente usare, applica policy di sicurezza, chiede conferma.
+#### 5.1 Supervisor / Intent Agent
+Decide quale agente usare, applica policy di sicurezza, chiede conferma e produce decisioni strutturate in una singola chiamata quando serve.
 
-**Motivazione:** evita che ogni agente decida autonomamente azioni rischiose.
+**Motivazione:** evita che ogni agente decida autonomamente azioni rischiose e riduce latenza rispetto a classificatore + risposta separati.
 
 #### 5.2 Conversation Agent
 Risposte rapide, chiarimenti, dialogo naturale.
@@ -331,8 +425,8 @@ Ricerca nella KB, sintesi, citazioni.
 #### 5.4 Coding Agent
 Scrive/modifica codice, legge repository, esegue test.
 
-**Modello:** Codex operativo; Claude Opus per review/architettura.  
-**Motivazione:** il coding richiede strumenti filesystem e capacità di patch.
+**Modello/harness:** Codex operativo o Pi/pi-agent via RPC/SDK; Claude Opus per review/architettura.  
+**Motivazione:** il coding richiede strumenti filesystem, capacità di patch, sessioni persistenti e controllo dei tool. Pi può essere utile come harness specializzato, mentre Opus non va sprecato per micro-task.
 
 #### 5.5 Research Agent
 Web search, lettura fonti, sintesi citata.
@@ -511,26 +605,34 @@ La dashboard è utile, ma non deve guidare l’architettura. Prima il motore, po
 Ordine operativo consigliato:
 
 1. **Fix router attuale**
-   - meno chiamate modello;
+   - Intent Agent a singola chiamata;
+   - fast-path deterministici per YouTube/app/Spotify;
    - retry 429;
-   - fuzzy matching app;
+   - fuzzy matching app/tool;
    - messaggi vocali su errore.
 
-2. **Creare Jarvis Core API minimale**
-   - `/ask`, `/route`, `/open_app`, `/health`.
+2. **Benchmark STT + normalizzazione**
+   - dataset 50–100 frasi reali;
+   - confronto Whisper/faster-whisper/Parakeet/ElevenLabs Scribe;
+   - normalizzatore comandi e alias.
 
-3. **Collegare ElevenLabs Agent a Jarvis Core**
+3. **Creare Senku Core API minimale**
+   - `/turn`, `/ask`, `/route`, `/open_app`, `/health`.
+
+4. **Collegare ElevenLabs Agent a Senku Core**
    - validare se può diventare voice layer principale.
 
-4. **Costruire Knowledge Agent RAG**
+5. **Costruire Knowledge Agent RAG**
    - Obsidian in sola lettura;
    - citazioni fonti.
 
-5. **Aggiungere Research Agent e YouTube/Spotify tools**
+6. **Aggiungere Research Agent e YouTube/Spotify tools**
 
-6. **Formalizzare sistema multi-agente**
+7. **Integrare Pi/pi-agent per coding/research specializzati, se conviene**
 
-7. **Solo dopo: dashboard**
+8. **Formalizzare sistema multi-agente**
+
+9. **Solo dopo: dashboard**
 
 ---
 
@@ -550,6 +652,12 @@ Ordine operativo consigliato:
 
 5. **Claude Opus 4.8 quando usarlo?**  
    Raccomandazione: solo per architettura, review, ragionamento difficile. Non per ogni turno vocale.
+
+6. **Intent Agent: Haiku, Sonnet, Cerebras o modello locale?**  
+   Raccomandazione: test comparativo su latenza/costo/accuratezza. Haiku/Sonnet per robustezza, Cerebras per velocità, fast-path deterministico quando possibile.
+
+7. **Fine-tuning STT sulla voce di Alessandro?**  
+   Raccomandazione: non subito. Prima benchmark + normalizzazione + modello migliore. Fine-tuning solo se il command success rate resta insufficiente.
 
 ---
 
@@ -582,9 +690,9 @@ ElevenLabs/Cerebras/Claude/Codex possono cambiare limiti o prezzi.
 
 ---
 
-## 9. Definizione di “Jarvis v1”
+## 9. Definizione di “Senku v1”
 
-Jarvis v1 è completo quando:
+Senku v1 è completo quando:
 
 - [ ] puoi parlargli naturalmente;
 - [ ] risponde a voce in modo fluido;
@@ -600,14 +708,15 @@ Jarvis v1 è completo quando:
 
 ## 10. Nota finale di direzione
 
-La scelta migliore non è “ElevenLabs o Jarvis”, “Codex o Claude”, “locale o cloud”.
+La scelta migliore non è “ElevenLabs o Senku”, “Codex o Claude”, “locale o cloud”.
 
 La scelta migliore è:
 
 ```text
 ElevenLabs per la voce,
-Jarvis Core per controllo e stato,
-Codex/Claude/Cerebras come cervelli specializzati,
+Senku Core per controllo e stato,
+Intent Agent leggero per routing/tool-call,
+Codex/Claude/Cerebras/Pi come cervelli o harness specializzati,
 RAG locale per la knowledge base,
 tool sicuri per agire.
 ```
