@@ -32,11 +32,47 @@ Sono esclusi intenzionalmente:
 - `Roadmap_pi.md` — roadmap nuova per Senku multi-agente.
 - `ROADMAP.md` — roadmap tecnica storica del prototipo.
 - `AGENTS.md` — regole operative dell'agente.
-- `bin/` — script launcher/router.
+- `core/senku_core/` — Senku Core API, normalizer, intent routing e tool registry sicuro.
+- `bin/` — script launcher/router legacy.
 - `stt/listen.ps1` — input vocale locale con whisper.cpp.
 - `voice/speak.ps1` — output vocale ElevenLabs.
 - `config/apps.json` — whitelist app locali.
 - `state/` — stato persistente sanitizzato.
+
+## Senku Core — avvio sviluppo
+
+Installa dipendenze:
+
+```powershell
+cd "C:\Users\aless\OneDrive\Desktop\Senku"
+py -m pip install -r requirements.txt
+```
+
+Esegui i test core:
+
+```powershell
+py -m unittest discover -s tests
+```
+
+Avvia API locale:
+
+```powershell
+py -m uvicorn core.senku_core.api:app --reload
+```
+
+Endpoint principali:
+
+- `GET /health`
+- `POST /turn`
+
+Esempio dry-run, senza aprire davvero il browser:
+
+```json
+{
+  "text": "vai su youtube e cerca NBA Finals 2026",
+  "execute": false
+}
+```
 
 ## Nota sul nome
 
