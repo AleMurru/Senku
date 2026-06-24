@@ -1,0 +1,10 @@
+{
+  "_doc": "Whitelist delle app che Jarvis puo' aprire (corsia azioni OS locali). L'LLM sceglie SOLO una chiave di questo registro, mai un comando arbitrario. 'target' = eseguibile passato a Start-Process. 'confirm':true = richiede conferma vocale prima di aprire (per app sensibili).",
+  "apps": {
+    "chrome":   { "label": "Chrome",       "target": "chrome.exe",   "confirm": false, "aliases": ["chrome", "google chrome", "browser", "crome", "internet"] },
+    "notepad":  { "label": "Blocco note",  "target": "notepad.exe",  "confirm": false, "aliases": ["blocco note", "notepad", "note", "blocknote"] },
+    "spotify":  { "label": "Spotify",      "target": "spotify.exe",  "confirm": false, "aliases": ["spotify", "musica"] },
+    "explorer": { "label": "Esplora file", "target": "explorer.exe", "confirm": false, "aliases": ["esplora file", "file explorer", "cartelle", "explorer", "risorse del computer"] },
+    "calc":     { "label": "Calcolatrice", "target": "calc.exe",     "confirm": false, "aliases": ["calcolatrice", "calc", "calcolatore"] }
+  }
+}

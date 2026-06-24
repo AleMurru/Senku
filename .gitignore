@@ -1,0 +1,15 @@
+# Segreti — mai versionare
+.env
+*.key
+*.pem
+credentials.json
+token.json
+*credentials*
+*token*
+
+# Output e cache
+briefing.md
+*.log
+__pycache__/
+.venv/
+node_modules/
