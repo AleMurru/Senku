@@ -70,7 +70,8 @@ Esempio dry-run, senza aprire davvero il browser:
 ```json
 {
   "text": "vai su youtube e cerca NBA Finals 2026",
-  "execute": false
+  "execute": false,
+  "confirmed": false
 }
 ```
 
@@ -86,6 +87,26 @@ Fallback Intent Agent LLM opzionale:
 # richiede SENKU_INTENT_API_KEY oppure CEREBRAS_API_KEY nell'ambiente
 py -m core.senku_core.cli "metti highlights nba finals su youtube" --use-llm
 ```
+
+Esecuzione reale di tool low-risk:
+
+```powershell
+py -m core.senku_core.cli "vai su youtube e cerca NBA Finals 2026" --execute
+```
+
+Per azioni future rischiose o marcate come conferma obbligatoria:
+
+```powershell
+py -m core.senku_core.cli "azione rischiosa" --execute --confirmed
+```
+
+Ogni turno CLI/API viene loggato in JSONL in:
+
+```text
+logs/senku-core.jsonl
+```
+
+`logs/` e' ignorata da Git.
 
 Regola di sicurezza: anche con LLM attivo, Senku accetta solo tool registrati nel tool registry. Il modello non puo' generare comandi shell arbitrari.
 

@@ -3,7 +3,8 @@ import unittest
 from core.senku_core.intent import route_turn
 from core.senku_core.intent_agent import IntentPlan, parse_intent_plan
 from core.senku_core.normalizer import normalize_text
-from core.senku_core.tools import build_spotify_url, build_youtube_url, resolve_app
+from core.senku_core.policy import assess_tool_call
+from core.senku_core.tools import ToolCall, ToolSpec, build_spotify_url, build_youtube_url, execute_tool, resolve_app
 
 
 class NormalizerTests(unittest.TestCase):
@@ -18,6 +19,22 @@ class NormalizerTests(unittest.TestCase):
         self.assertEqual(normalized.text, "vai su youtube e cerca nba finals 2026")
 
 
+class PolicyTests(unittest.TestCase):
+    def test_dry_run_allowed_even_if_confirmation_required(self):
+        call = ToolCall(tool="dangerous", args={}, risk="high", requires_confirmation=True)
+        registry = {"dangerous": ToolSpec(name="dangerous", description="test", risk="high", requires_confirmation=True)}
+        decision = assess_tool_call(call, registry, dry_run=True, confirmed=False)
+        self.assertTrue(decision.allowed)
+        self.assertTrue(decision.requires_confirmation)
+
+    def test_execution_denied_without_confirmation_for_high_risk(self):
+        call = ToolCall(tool="dangerous", args={}, risk="high", requires_confirmation=True)
+        registry = {"dangerous": ToolSpec(name="dangerous", description="test", risk="high", requires_confirmation=True)}
+        decision = assess_tool_call(call, registry, dry_run=False, confirmed=False)
+        self.assertFalse(decision.allowed)
+        self.assertIn("conferma", decision.reason.lower())
+
+
 class ToolTests(unittest.TestCase):
     def test_resolve_app_alias(self):
         resolved = resolve_app("apri crome")
@@ -25,6 +42,12 @@ class ToolTests(unittest.TestCase):
         key, spec = resolved
         self.assertEqual(key, "chrome")
         self.assertEqual(spec["target"], "chrome.exe")
+
+    def test_execute_tool_includes_policy_metadata(self):
+        result = execute_tool(ToolCall(tool="youtube_search", args={"query": "NBA"}), dry_run=True)
+        self.assertTrue(result.success)
+        self.assertIn("policy", result.data)
+        self.assertTrue(result.data["policy"]["allowed"])
 
     def test_build_urls(self):
         self.assertEqual(

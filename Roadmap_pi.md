@@ -316,7 +316,7 @@ Prima di migrare verso un sistema più ambizioso, il loop base deve essere stabi
   - [ ] endpoint tool dedicati se serviranno (`/tool/open_app`, `/tool/web_search`, `/tool/kb_search`)
 - [x] Spostare il router logico base da PowerShell a Python.
 - [ ] Mantenere PowerShell solo come adapter per azioni Windows.
-- [ ] Introdurre logging strutturato.
+- [x] Introdurre logging strutturato JSONL (`core/senku_core/event_log.py`, output in `logs/senku-core.jsonl`).
 - [x] Introdurre tool registry sicuro in Python (`core/senku_core/tools.py`).
 - [x] Esporre endpoint unico `POST /turn` che riceve testo da qualunque input layer:
   - ElevenLabs Agent;
@@ -565,10 +565,10 @@ Il valore reale di Jarvis non è solo rispondere, ma preparare il contesto opera
 
 ### Task
 
-- [ ] Implementare policy engine.
-- [ ] Conferma vocale standard: Jarvis ripete azione e aspetta “Confermo”.
-- [ ] Log di tutte le azioni.
-- [ ] Modalità dry-run.
+- [x] Implementare policy engine base (`core/senku_core/policy.py`).
+- [ ] Conferma vocale standard: Senku ripete azione e aspetta “Confermo”.
+- [x] Log strutturato dei turni API/CLI e delle decisioni.
+- [x] Modalità dry-run.
 - [ ] Disabilitare strutturalmente tool Gmail di invio nei contesti autonomi.
 
 ### Motivazione

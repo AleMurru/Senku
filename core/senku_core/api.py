@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .event_log import log_event, new_event_id
 from .intent import route_turn
 from .tools import TOOL_REGISTRY
 
@@ -24,6 +25,7 @@ class TurnRequest(BaseModel):
     source: str = "manual"
     language: str | None = None
     execute: bool = False
+    confirmed: bool = False
     use_llm: bool = False
 
 
@@ -49,5 +51,25 @@ def health() -> dict[str, Any]:
 
 @app.post("/turn", response_model=TurnResponse)
 def turn(request: TurnRequest) -> dict[str, Any]:
-    decision = route_turn(request.text, execute=request.execute, use_llm=request.use_llm)
-    return decision.to_dict()
+    event_id = new_event_id()
+    log_event(
+        "turn_request",
+        {
+            "text": request.text,
+            "source": request.source,
+            "language": request.language,
+            "execute": request.execute,
+            "confirmed": request.confirmed,
+            "use_llm": request.use_llm,
+        },
+        event_id=event_id,
+    )
+    decision = route_turn(
+        request.text,
+        execute=request.execute,
+        confirmed=request.confirmed,
+        use_llm=request.use_llm,
+    )
+    payload = decision.to_dict()
+    log_event("turn_decision", payload, event_id=event_id)
+    return payload

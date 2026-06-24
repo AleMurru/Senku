@@ -9,6 +9,7 @@ token.json
 
 # Output e cache
 briefing.md
+logs/
 *.log
 __pycache__/
 .venv/

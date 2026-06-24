@@ -15,6 +15,8 @@ import subprocess
 from typing import Any
 from urllib.parse import quote_plus
 
+from .policy import assess_tool_call
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_APPS_PATH = PROJECT_ROOT / "config" / "apps.json"
@@ -121,16 +123,28 @@ def _start_process(target: str) -> None:
     subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def execute_tool(call: ToolCall, *, dry_run: bool = True) -> ToolResult:
-    """Esegue un tool registrato.
+def execute_tool(call: ToolCall, *, dry_run: bool = True, confirmed: bool = False) -> ToolResult:
+    """Esegue un tool registrato dopo policy check.
 
     Default `dry_run=True` per sicurezza: l'API puo' pianificare senza effetti
     collaterali. Il voice layer potra' passare `execute=true` quando l'azione e'
     intenzionale e autorizzata.
     """
 
+    policy = assess_tool_call(call, TOOL_REGISTRY, dry_run=dry_run, confirmed=confirmed)
+    policy_payload = {
+        "allowed": policy.allowed,
+        "reason": policy.reason,
+        "risk": policy.risk,
+        "requires_confirmation": policy.requires_confirmation,
+        "dry_run": policy.dry_run,
+    }
+
+    if not policy.allowed:
+        return ToolResult(False, policy.reason, {"tool": call.tool, "policy": policy_payload})
+
     if call.tool not in TOOL_REGISTRY:
-        return ToolResult(False, f"Tool non registrato: {call.tool}", {"tool": call.tool})
+        return ToolResult(False, f"Tool non registrato: {call.tool}", {"tool": call.tool, "policy": policy_payload})
 
     if call.tool == "youtube_search":
         query = str(call.args.get("query", "")).strip()
@@ -139,7 +153,7 @@ def execute_tool(call: ToolCall, *, dry_run: bool = True) -> ToolResult:
         url = build_youtube_url(query)
         if not dry_run:
             _open_target(url)
-        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} YouTube e cercato {query}.", {"url": url, "query": query})
+        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} YouTube e cercato {query}.", {"url": url, "query": query, "policy": policy_payload})
 
     if call.tool == "spotify_search":
         query = str(call.args.get("query", "")).strip()
@@ -148,7 +162,7 @@ def execute_tool(call: ToolCall, *, dry_run: bool = True) -> ToolResult:
         url = build_spotify_url(query)
         if not dry_run:
             _open_target(url)
-        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} Spotify e cercato {query}.", {"url": url, "query": query})
+        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} Spotify e cercato {query}.", {"url": url, "query": query, "policy": policy_payload})
 
     if call.tool == "open_app":
         app = str(call.args.get("app", "")).strip().lower()
@@ -162,6 +176,6 @@ def execute_tool(call: ToolCall, *, dry_run: bool = True) -> ToolResult:
             return ToolResult(False, f"Target mancante per app: {app}", {"app": app})
         if not dry_run:
             _start_process(target)
-        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} {label}.", {"app": app, "target": target, "label": label})
+        return ToolResult(True, f"Ho {'preparato' if dry_run else 'aperto'} {label}.", {"app": app, "target": target, "label": label, "policy": policy_payload})
 
     return ToolResult(False, f"Tool non implementato: {call.tool}", {"tool": call.tool})

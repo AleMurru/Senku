@@ -66,6 +66,7 @@ def route_turn(
     raw_text: str,
     *,
     execute: bool = False,
+    confirmed: bool = False,
     use_llm: bool = False,
     intent_agent: IntentAgent | None = None,
 ) -> TurnDecision:
@@ -77,7 +78,8 @@ def route_turn(
     3. fallback sicuro `needs_llm=True`.
 
     `execute=False` produce dry-run senza effetti collaterali. Se `execute=True`,
-    i tool low-risk vengono eseguiti dal registry.
+    i tool vengono valutati dal policy engine. `confirmed=True` serve per azioni
+    rischiose o marcate con conferma obbligatoria.
     """
 
     normalized = normalize_text(raw_text)
@@ -90,7 +92,7 @@ def route_turn(
             query = _strip_service_from_query(query, "youtube")
         if query:
             call = _make_tool_call("youtube_search", {"query": query})
-            result = execute_tool(call, dry_run=not execute)
+            result = execute_tool(call, dry_run=not execute, confirmed=confirmed)
             return TurnDecision(
                 route="tool",
                 normalized=normalized,
@@ -108,7 +110,7 @@ def route_turn(
             query = _strip_service_from_query(query, "spotify")
         if query:
             call = _make_tool_call("spotify_search", {"query": query})
-            result = execute_tool(call, dry_run=not execute)
+            result = execute_tool(call, dry_run=not execute, confirmed=confirmed)
             return TurnDecision(
                 route="tool",
                 normalized=normalized,
@@ -125,7 +127,7 @@ def route_turn(
         if resolved:
             app_key, _ = resolved
             call = _make_tool_call("open_app", {"app": app_key})
-            result = execute_tool(call, dry_run=not execute)
+            result = execute_tool(call, dry_run=not execute, confirmed=confirmed)
             return TurnDecision(
                 route="tool",
                 normalized=normalized,
@@ -144,7 +146,7 @@ def route_turn(
 
             if plan.type == "tool_call" and plan.tool:
                 call = _make_tool_call(plan.tool, plan.args or {})
-                result = execute_tool(call, dry_run=not execute)
+                result = execute_tool(call, dry_run=not execute, confirmed=confirmed)
                 speak = result.message if result.success else f"Non sono riuscito: {result.message}"
                 return TurnDecision(
                     route="tool",
