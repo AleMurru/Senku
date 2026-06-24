@@ -1,6 +1,7 @@
 import unittest
 
 from core.senku_core.intent import route_turn
+from core.senku_core.intent_agent import IntentPlan, parse_intent_plan
 from core.senku_core.normalizer import normalize_text
 from core.senku_core.tools import build_spotify_url, build_youtube_url, resolve_app
 
@@ -36,6 +37,29 @@ class ToolTests(unittest.TestCase):
         )
 
 
+class FakeIntentAgent:
+    def __init__(self, plan):
+        self.plan = plan
+
+    def decide(self, *, raw_text: str, normalized_text: str):
+        return self.plan
+
+
+class IntentAgentTests(unittest.TestCase):
+    def test_parse_json_with_markdown_fence(self):
+        plan = parse_intent_plan(
+            '```json\n{"type":"tool_call","tool":"youtube_search","args":{"query":"NBA"},"speak":"Apro YouTube.","confidence":0.8}\n```'
+        )
+        self.assertEqual(plan.type, "tool_call")
+        self.assertEqual(plan.tool, "youtube_search")
+        self.assertEqual(plan.args["query"], "NBA")
+        self.assertEqual(plan.confidence, 0.8)
+
+    def test_reject_unknown_tool(self):
+        with self.assertRaises(Exception):
+            parse_intent_plan('{"type":"tool_call","tool":"shell","args":{"cmd":"rm -rf ."},"confidence":1}')
+
+
 class IntentTests(unittest.TestCase):
     def test_youtube_search_dry_run(self):
         decision = route_turn("vai su youtube e cerca NBA Finals 2026")
@@ -57,6 +81,14 @@ class IntentTests(unittest.TestCase):
         decision = route_turn("secondo te che cosa dovrei studiare oggi")
         self.assertEqual(decision.route, "llm")
         self.assertTrue(decision.needs_llm)
+
+    def test_llm_fallback_with_fake_agent(self):
+        fake = FakeIntentAgent(IntentPlan(type="tool_call", tool="youtube_search", args={"query": "nba highlights"}, speak="Apro YouTube.", confidence=0.77))
+        decision = route_turn("metti highlights nba su youtube", use_llm=True, intent_agent=fake)
+        self.assertEqual(decision.route, "tool")
+        self.assertEqual(decision.tool_call.tool, "youtube_search")
+        self.assertEqual(decision.tool_call.args["query"], "nba highlights")
+        self.assertEqual(decision.confidence, 0.77)
 
 
 if __name__ == "__main__":

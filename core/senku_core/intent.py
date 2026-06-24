@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 import re
 from typing import Any
 
+from .intent_agent import IntentAgent, IntentAgentError, OpenAICompatibleIntentAgent
 from .normalizer import NormalizedInput, normalize_text
 from .tools import TOOL_REGISTRY, ToolCall, ToolResult, execute_tool, resolve_app
 
@@ -61,8 +62,19 @@ def _make_tool_call(tool: str, args: dict[str, Any]) -> ToolCall:
     )
 
 
-def route_turn(raw_text: str, *, execute: bool = False) -> TurnDecision:
-    """Route deterministico di un turno utente.
+def route_turn(
+    raw_text: str,
+    *,
+    execute: bool = False,
+    use_llm: bool = False,
+    intent_agent: IntentAgent | None = None,
+) -> TurnDecision:
+    """Route di un turno utente.
+
+    Ordine:
+    1. fast-path deterministici per comandi ovvi;
+    2. se `use_llm=True`, Intent Agent leggero a singola chiamata;
+    3. fallback sicuro `needs_llm=True`.
 
     `execute=False` produce dry-run senza effetti collaterali. Se `execute=True`,
     i tool low-risk vengono eseguiti dal registry.
@@ -124,11 +136,50 @@ def route_turn(raw_text: str, *, execute: bool = False) -> TurnDecision:
                 confidence=0.9,
             )
 
-    # Nessun fast-path: in futuro qui entra Intent Agent LLM leggero.
+    # Nessun fast-path: opzionalmente entra Intent Agent LLM leggero.
+    if use_llm:
+        try:
+            agent = intent_agent or OpenAICompatibleIntentAgent.from_env()
+            plan = agent.decide(raw_text=raw_text, normalized_text=text)
+
+            if plan.type == "tool_call" and plan.tool:
+                call = _make_tool_call(plan.tool, plan.args or {})
+                result = execute_tool(call, dry_run=not execute)
+                speak = result.message if result.success else f"Non sono riuscito: {result.message}"
+                return TurnDecision(
+                    route="tool",
+                    normalized=normalized,
+                    tool_call=call,
+                    tool_result=result,
+                    speak=speak,
+                    needs_llm=False,
+                    confidence=plan.confidence,
+                )
+
+            return TurnDecision(
+                route=plan.type,
+                normalized=normalized,
+                speak=plan.speak,
+                tool_call=None,
+                tool_result=None,
+                needs_llm=False,
+                confidence=plan.confidence,
+            )
+        except IntentAgentError as exc:
+            return TurnDecision(
+                route="llm_error",
+                normalized=normalized,
+                speak="Ho avuto un problema con l'Intent Agent. Posso riprovare o usare un comando piu' diretto.",
+                tool_call=None,
+                tool_result=ToolResult(False, str(exc), {"stage": "intent_agent"}),
+                needs_llm=True,
+                confidence=0.0,
+            )
+
     return TurnDecision(
         route="llm",
         normalized=normalized,
-        speak="Non ho ancora collegato l'Intent Agent LLM per questa richiesta.",
+        speak="Questa richiesta richiede l'Intent Agent LLM, ma al momento non e' abilitato.",
         tool_call=None,
         tool_result=None,
         needs_llm=True,

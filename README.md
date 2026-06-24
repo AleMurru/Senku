@@ -74,6 +74,21 @@ Esempio dry-run, senza aprire davvero il browser:
 }
 ```
 
+Test rapido senza API HTTP:
+
+```powershell
+py -m core.senku_core.cli "vai su youtube e cerca NBA Finals 2026"
+```
+
+Fallback Intent Agent LLM opzionale:
+
+```powershell
+# richiede SENKU_INTENT_API_KEY oppure CEREBRAS_API_KEY nell'ambiente
+py -m core.senku_core.cli "metti highlights nba finals su youtube" --use-llm
+```
+
+Regola di sicurezza: anche con LLM attivo, Senku accetta solo tool registrati nel tool registry. Il modello non puo' generare comandi shell arbitrari.
+
 ## Nota sul nome
 
 Il progetto nasce come Jarvis e viene rinominato in Senku. Alcuni riferimenti legacy a “Jarvis” possono essere ancora presenti nei file tecnici e saranno ripuliti in una fase successiva.

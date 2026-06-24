@@ -24,6 +24,7 @@ class TurnRequest(BaseModel):
     source: str = "manual"
     language: str | None = None
     execute: bool = False
+    use_llm: bool = False
 
 
 class TurnResponse(BaseModel):
@@ -48,5 +49,5 @@ def health() -> dict[str, Any]:
 
 @app.post("/turn", response_model=TurnResponse)
 def turn(request: TurnRequest) -> dict[str, Any]:
-    decision = route_turn(request.text, execute=request.execute)
+    decision = route_turn(request.text, execute=request.execute, use_llm=request.use_llm)
     return decision.to_dict()

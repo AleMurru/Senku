@@ -280,13 +280,13 @@ Esempio:
 
 ### Task
 
-- [ ] Ridurre il router a **una sola chiamata modello per turno** quando possibile.
-- [ ] Introdurre **Intent Agent leggero** con output JSON/tool-call.
-- [ ] Aggiungere fast-path deterministici per comandi ovvi: YouTube search, open app, Spotify search.
+- [x] Ridurre il router a **una sola chiamata modello per turno** quando possibile — base implementata in `core/senku_core/intent.py`.
+- [x] Introdurre **Intent Agent leggero** con output JSON/tool-call — contratto e backend OpenAI-compatible opzionale in `core/senku_core/intent_agent.py`.
+- [x] Aggiungere fast-path deterministici per comandi ovvi: YouTube search, open app, Spotify search.
 - [ ] Aggiungere retry/backoff su errori Cerebras/API `429`.
 - [ ] In caso di errore, Senku deve parlare: “Ho avuto un problema di connessione/modello”, non stampare stack trace.
 - [ ] Aggiungere fuzzy matching per app locali e tool.
-- [ ] Migliorare normalizzazione STT: `a pre crommo` → `apri chrome`.
+- [x] Migliorare normalizzazione STT: `a pre crommo` → `apri chrome` — prima versione in `core/senku_core/normalizer.py`.
 - [ ] Creare mini benchmark STT con 50–100 frasi reali di Alessandro.
 - [ ] Confrontare Whisper attuale con almeno una alternativa più efficiente: faster-whisper, Parakeet/NeMo o ElevenLabs Scribe.
 - [ ] Validare live: chat, lettura mail, apertura Chrome/Spotify/YouTube.
@@ -309,19 +309,16 @@ Prima di migrare verso un sistema più ambizioso, il loop base deve essere stabi
 
 ### Task
 
-- [ ] Creare cartella `core/`.
-- [ ] Implementare API locale FastAPI:
-  - `POST /ask`
-  - `POST /route`
-  - `POST /tool/open_app`
-  - `POST /tool/web_search`
-  - `POST /tool/kb_search`
-  - `GET /health`
-- [ ] Spostare il router logico da PowerShell a Python.
+- [x] Creare cartella `core/`.
+- [~] Implementare API locale FastAPI:
+  - [x] `POST /turn`
+  - [x] `GET /health`
+  - [ ] endpoint tool dedicati se serviranno (`/tool/open_app`, `/tool/web_search`, `/tool/kb_search`)
+- [x] Spostare il router logico base da PowerShell a Python.
 - [ ] Mantenere PowerShell solo come adapter per azioni Windows.
 - [ ] Introdurre logging strutturato.
-- [ ] Introdurre config tool registry.
-- [ ] Esporre endpoint unico `POST /turn` che riceve testo da qualunque input layer:
+- [x] Introdurre tool registry sicuro in Python (`core/senku_core/tools.py`).
+- [x] Esporre endpoint unico `POST /turn` che riceve testo da qualunque input layer:
   - ElevenLabs Agent;
   - STT locale;
   - CLI/test manuali.
